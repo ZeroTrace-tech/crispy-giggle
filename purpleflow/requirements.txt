@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+httpx
+python-dotenv
+pydantic
+attackcti==0.6.4
+streamlit
+pytest
+pytest-asyncio
+respx==0.23.1
+flake8

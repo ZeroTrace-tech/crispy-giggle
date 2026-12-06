@@ -1,0 +1,33 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./playbooks:/app/playbooks:ro
+      - ./mocks:/app/mocks:ro
+    mem_limit: 256m
+    memswap_limit: 256m
+    command: uvicorn src.main:app --host 0.0.0.0 --port 8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  dashboard:
+    build: .
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    mem_limit: 256m
+    memswap_limit: 256m
+    command: streamlit run dashboard.py --server.port 8501 --server.headless --server.enableXsrf=false
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Nota: ambos servicios comparten <= 512 MB de RAM en conjunto.

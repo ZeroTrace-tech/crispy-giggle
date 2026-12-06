@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+.github/
+docs/
+mocks/
+tests/
+.playbooks/  # no-op, mantiene el contexto limpio

@@ -1,0 +1,40 @@
+{
+  "alert": {
+    "id": "1705329045.33891",
+    "timestamp": "2024-01-15T08:30:45.123Z",
+    "rule": {
+      "id": "100002",
+      "level": 12,
+      "description": "Multiple RDP authentication failures (brute force attack)",
+      "groups": ["rdp", "windows", "brute_force", "authentication_failures"],
+      "mitre": [
+        {"id": "T1110", "name": "Brute Force", "tactic": "Credential Access"},
+        {"id": "T1021.001", "name": "Remote Desktop Protocol", "tactic": "Lateral Movement"}
+      ]
+    },
+    "agent": {
+      "name": "WIN-SRV-01.corp.local",
+      "id": "002",
+      "ip": "10.0.0.55"
+    },
+    "location": "WinEventLog",
+    "data": {
+      "win": {
+        "eventdata": {
+          "srcIp": "185.220.101.42",
+          "srcPort": 53872,
+          "destinationIp": "10.0.0.55",
+          "destinationPort": 3389,
+          "userName": "Administrator",
+          "processName": "services.exe",
+          "logonType": 3,
+          "logonProcess": "KerbSvc",
+          "failureReason": "%%2308",
+          "status": "0xc000006d"
+        }
+      }
+    }
+  },
+  "source": "wazuh",
+  "ingested_at": "2024-01-15T08:30:46Z"
+}

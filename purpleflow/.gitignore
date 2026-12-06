@@ -1,0 +1,48 @@
+# PurpleFlow - .gitignore agresivo (repo < 400 MB, sin binarios ni datasets)
+
+# Bytecode / compilado
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+
+# Entornos virtuales
+venv/
+.venv/
+env/
+ENV/
+.venv*/
+
+# Variables de entorno (nunca commitear secrets)
+.env
+.env.local
+.env.*.local
+
+# IDE / editores
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Docker
+docker-compose.override.yml
+
+# Pruebas / cobertura
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+*.egg-info/
+
+# Streamlit
+.streamlit/
+
+# macOS / Windows
+Thumbs.db
+.e2e_results

@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
+from src.audit import audit_logger
 from src.enricher import Enricher
 from src.logger import get_logger
 from src.mitre_mapper import MitreMapper
@@ -117,6 +118,11 @@ async def ingest_alert(alert: AlertIn) -> AlertOut:
         alert.source,
         alert.rule_id,
     )
+    audit_logger.log(
+        "alert_received",
+        alert_id=alert_id,
+        details={"source": alert.source, "rule_id": alert.rule_id},
+    )
 
     enrichment_results: list[EnrichmentOut] = []
     targets_to_block: list[str] = []
@@ -136,8 +142,24 @@ async def ingest_alert(alert: AlertIn) -> AlertOut:
         # Si alguna fuente de enriquecimiento devolvió datos, candidata a bloqueo
         if ip_enum.vt or ip_enum.abuseipdb or ip_enum.shodan or ip_enum.greynoise:
             targets_to_block.append(alert.src_ip)
+    audit_logger.log(
+        "alert_enriched",
+        alert_id=alert_id,
+        details={
+            "ips_enriched": [e.ip for e in enrichment_results],
+            "errors": [e.error for e in enrichment_results if e.error],
+        },
+    )
 
     mitre_result = mitre.map_alert(alert.rule_description or "", [alert.rule_id or ""])
+    audit_logger.log(
+        "alert_mapped",
+        alert_id=alert_id,
+        details={
+            "tactics": mitre_result["tactics"],
+            "techniques": mitre_result["techniques"],
+        },
+    )
 
     response_results: list[ResponseOut] = []
     for ip in targets_to_block:
@@ -153,6 +175,16 @@ async def ingest_alert(alert: AlertIn) -> AlertOut:
         )
 
     logger.info("alert_processed alert_id=%s actions=%s", alert_id, len(response_results))
+    audit_logger.log(
+        "alert_responded",
+        alert_id=alert_id,
+        details={
+            "actions": [
+                {"action": r.action, "target": r.target, "success": r.success}
+                for r in response_results
+            ]
+        },
+    )
     return AlertOut(
         alert_id=alert_id,
         source=alert.source,
@@ -161,3 +193,11 @@ async def ingest_alert(alert: AlertIn) -> AlertOut:
         response=response_results,
         status="processed",
     )
+
+
+@app.get("/audit", tags=["audit"])
+async def get_audit(
+    alert_id: str | None = None, event_type: str | None = None
+) -> list[dict[str, Any]]:
+    """Devuelve el historial de auditoría filtrado opcionalmente."""
+    return audit_logger.get_events(alert_id=alert_id, event_type=event_type)

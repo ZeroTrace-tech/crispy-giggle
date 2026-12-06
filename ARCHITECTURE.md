@@ -32,7 +32,8 @@ flowchart TD
     D --> E[Responder<br/>Playbooks Bash / PowerShell]
     E --> F[(Contención:<br/>block IP / isolate host / kill process)]
     B --> G[Streamlit Dashboard<br/>MTTD / MTTR]
-    G --> H[(métricas en mocks/metrics.json)]
+    B --> H[Auditoría<br/>GET /audit]
+    G --> I[(métricas en mocks/metrics.json)]
 ```
 
 Secuencia de una alerta:
@@ -129,6 +130,25 @@ Secuencia de una alerta:
 | mimikatz | Credential Access | OS Credential Dumping | T1003 |
 | scheduled task | Persistence | Scheduled Task/Job | T1053 |
 | phishing | Initial Access | Phishing | T1566 |
+
+## 8. Historial de auditoría
+
+Cada acción del motor se registra con timestamp, tipo de evento, ID de alerta y detalles:
+
+| Tipo de evento | Qué registra |
+|----------------|--------------|
+| `alert_received` | Ingesta de alerta (origen, regla) |
+| `alert_enriched` | IPs enriquecidas y errores de proveedores |
+| `alert_mapped` | Tácticas y técnicas MITRE asignadas |
+| `alert_responded` | Acciones de contención ejecutadas (dry-run o real) |
+
+Endpoint: `GET /audit` con filtros opcionales `?alert_id=...` y `?event_type=...`.
+El historial puede persistirse en disco mediante la variable de entorno
+`AUDIT_LOG_FILE` (por defecto `mocks/audit.json`).
+
+---
+
+## 9. Puesta en marcha
 
 ---
 

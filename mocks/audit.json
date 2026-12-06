@@ -1,0 +1,130 @@
+[
+  {
+    "timestamp": "2026-12-06T23:52:32.629408+00:00",
+    "event_type": "alert_received",
+    "alert_id": "wazuh-001",
+    "details": {
+      "source": "wazuh",
+      "rule_id": "100002"
+    }
+  },
+  {
+    "timestamp": "2026-12-06T23:52:32.630711+00:00",
+    "event_type": "alert_enriched",
+    "alert_id": "wazuh-001",
+    "details": {
+      "ips_enriched": [
+        "185.220.101.42"
+      ],
+      "errors": []
+    }
+  },
+  {
+    "timestamp": "2026-12-06T23:52:32.630990+00:00",
+    "event_type": "alert_mapped",
+    "alert_id": "wazuh-001",
+    "details": {
+      "tactics": [
+        "Credential Access",
+        "Lateral Movement"
+      ],
+      "techniques": [
+        {
+          "id": "T1110",
+          "name": "Brute Force",
+          "tactic": "Credential Access"
+        },
+        {
+          "id": "T1110",
+          "name": "Brute Force",
+          "tactic": "Credential Access"
+        },
+        {
+          "id": "T1021.001",
+          "name": "Remote Desktop Protocol",
+          "tactic": "Lateral Movement"
+        },
+        {
+          "id": "100002",
+          "name": "100002",
+          "tactic": "Unknown"
+        }
+      ]
+    }
+  },
+  {
+    "timestamp": "2026-12-06T23:52:32.632129+00:00",
+    "event_type": "alert_responded",
+    "alert_id": "wazuh-001",
+    "details": {
+      "actions": [
+        {
+          "action": "block_ip",
+          "target": "185.220.101.42",
+          "success": true
+        }
+      ]
+    }
+  },
+  {
+    "timestamp": "2026-12-06T23:52:32.708173+00:00",
+    "event_type": "alert_received",
+    "alert_id": "wazuh-audit-001",
+    "details": {
+      "source": "wazuh",
+      "rule_id": "100002"
+    }
+  },
+  {
+    "timestamp": "2026-12-06T23:52:32.764412+00:00",
+    "event_type": "alert_enriched",
+    "alert_id": "wazuh-audit-001",
+    "details": {
+      "ips_enriched": [
+        "185.220.101.42"
+      ],
+      "errors": []
+    }
+  },
+  {
+    "timestamp": "2026-12-06T23:52:32.764964+00:00",
+    "event_type": "alert_mapped",
+    "alert_id": "wazuh-audit-001",
+    "details": {
+      "tactics": [
+        "Credential Access",
+        "Lateral Movement"
+      ],
+      "techniques": [
+        {
+          "id": "T1110",
+          "name": "Brute Force",
+          "tactic": "Credential Access"
+        },
+        {
+          "id": "T1110",
+          "name": "Brute Force",
+          "tactic": "Credential Access"
+        },
+        {
+          "id": "T1021.001",
+          "name": "Remote Desktop Protocol",
+          "tactic": "Lateral Movement"
+        },
+        {
+          "id": "100002",
+          "name": "100002",
+          "tactic": "Unknown"
+        }
+      ]
+    }
+  },
+  {
+    "timestamp": "2026-12-06T23:52:32.765972+00:00",
+    "event_type": "alert_responded",
+    "alert_id": "wazuh-audit-001",
+    "details": {
+      "actions": []
+    }
+  }
+]

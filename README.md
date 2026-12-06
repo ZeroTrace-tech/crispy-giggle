@@ -86,6 +86,7 @@ make down
 |--------|------|-------------|
 | `GET` | `/health` | Estado del servicio |
 | `POST` | `/webhook/alert` | Ingesta y procesamiento de alerta |
+| `GET` | `/audit` | Historial de auditoría de acciones del SOAR |
 | `GET` | `/docs` | Documentación automática OpenAPI/Swagger |
 
 ---
@@ -135,6 +136,28 @@ make down
 }
 ```
 
+
+
+## 📜 Historial de auditoría
+
+PurpleFlow registra cada evento del pipeline en un registro de auditoría accesible
+vía `GET /audit`. Puedes filtrar por `alert_id` o `event_type`:
+
+| Tipo de evento | Qué registra |
+|----------------|--------------|
+| `alert_received` | Ingesta de alerta (origen, regla) |
+| `alert_enriched` | IPs enriquecidas y errores de proveedores |
+| `alert_mapped` | Tácticas y técnicas MITRE asignadas |
+| `alert_responded` | Acciones de contención ejecutadas (dry-run o real) |
+
+Ejemplo de consulta:
+
+```bash
+curl "http://localhost:8000/audit?alert_id=wazuh-001"
+```
+
+El historial puede persistirse en disco configurando la variable de entorno
+`AUDIT_LOG_FILE` (por defecto `mocks/audit.json`).
 
 ---
 

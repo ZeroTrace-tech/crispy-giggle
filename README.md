@@ -23,7 +23,7 @@ PurpleFlow es un proyecto de portafolio diseñado para demostrar capacidades de
 | Componente | Tecnología |
 |------------|------------|
 | API / ingesta | FastAPI + Pydantic |
-| Enriquecimiento | httpx (VirusTotal + AbuseIPDB) |
+| Enriquecimiento | httpx (VirusTotal + AbuseIPDB + Shodan + GreyNoise) |
 | Mapeo MITRE | attackcti + fallback heurístico |
 | Respuesta | Playbooks Bash (Linux) y PowerShell (Windows) |
 | Dashboard | Streamlit (MTTD / MTTR) |
@@ -38,7 +38,7 @@ PurpleFlow es un proyecto de portafolio diseñado para demostrar capacidades de
 ```mermaid
 flowchart TD
     A[Wazuh / Splunk] -->|webhook HTTP| B[PurpleFlow API / FastAPI]
-    B --> C[Enricher<br/>VirusTotal + AbuseIPDB]
+    B --> C[Enricher<br/>VirusTotal + AbuseIPDB + Shodan + GreyNoise]
     C --> D[MitreMapper<br/>attackcti + fallback]
     D --> E[Responder<br/>Playbooks Bash / PowerShell]
     E --> F[(Contención:<br/>block IP / isolate host / kill)]

@@ -48,6 +48,8 @@ Si la alerta incluye `src_ip`, PurpleFlow consulta en paralelo:
 |--------|-------------|---------|
 | **VirusTotal** | Reputación de IP, análisis de motores AV | 10 s |
 | **AbuseIPDB** | Puntuación de confianza de abuso, reportes | 10 s |
+| **Shodan** | Puertos abiertos, vulnerabilidades, organización, ubicación | 10 s |
+| **GreyNoise** | Clasificación (malicious/benign/unknown), nombre de amenaza | 10 s |
 
 **Comportamiento si faltan las API keys:**
 - No falla. Devuelve un error controlado (`no enrichment API keys configured`)

@@ -52,6 +52,8 @@ class EnrichmentOut(BaseModel):
     ip: str
     vt: dict[str, Any] | None = None
     abuseipdb: dict[str, Any] | None = None
+    shodan: dict[str, Any] | None = None
+    greynoise: dict[str, Any] | None = None
     error: str | None = None
 
 
@@ -126,11 +128,13 @@ async def ingest_alert(alert: AlertIn) -> AlertOut:
                 ip=ip_enum.ip,
                 vt=ip_enum.vt,
                 abuseipdb=ip_enum.abuseipdb,
+                shodan=ip_enum.shodan,
+                greynoise=ip_enum.greynoise,
                 error=ip_enum.error,
             )
         )
         # Si alguna fuente de enriquecimiento devolvió datos, candidata a bloqueo
-        if ip_enum.vt or ip_enum.abuseipdb:
+        if ip_enum.vt or ip_enum.abuseipdb or ip_enum.shodan or ip_enum.greynoise:
             targets_to_block.append(alert.src_ip)
 
     mitre_result = mitre.map_alert(alert.rule_description or "", [alert.rule_id or ""])

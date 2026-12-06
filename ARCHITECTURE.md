@@ -11,7 +11,7 @@ valor del proyecto en menos de 2 minutos.
 PurpleFlow es un motor SOAR ligero en Python que:
 
 1. **Ingiere** alertas de Wazuh/Splunk vía webhook HTTP (`/webhook/alert`).
-2. **Enriquece** IPs y hashes con VirusTotal y AbuseIPDB.
+2. **Enriquece** IPs y hashes con VirusTotal, AbuseIPDB, Shodan y GreyNoise.
 3. **Mapea** cada alerta al framework MITRE ATT&CK (`attackcti` + fallback heurístico).
 4. **Responde** con playbooks modulares en Bash (Linux) y PowerShell (Windows):
    bloqueo de IP, aislamiento de host y kill de proceso.

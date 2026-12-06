@@ -1,4 +1,4 @@
-"""Enriquecimiento de indicadores: VirusTotal y AbuseIPDB.
+"""Enriquecimiento de indicadores: VirusTotal, AbuseIPDB, Shodan y GreyNoise.
 
 Todas las llamadas externas van protegidas por timeouts. Si faltan las API
 keys o un proveedor falla, el enriquecedor degrada graciosamente y el motor
@@ -25,6 +25,8 @@ class IpEnrichment:
     ip: str
     vt: dict[str, Any] | None = None
     abuseipdb: dict[str, Any] | None = None
+    shodan: dict[str, Any] | None = None
+    greynoise: dict[str, Any] | None = None
     error: str | None = None
 
 
@@ -35,17 +37,28 @@ class Enricher:
         self,
         vt_api_key: str | None = None,
         abuseipdb_api_key: str | None = None,
+        shodan_api_key: str | None = None,
+        greynoise_api_key: str | None = None,
         timeout: float = 10.0,
     ) -> None:
         self.vt_api_key = vt_api_key or os.getenv("VT_API_KEY", "")
         self.abuseipdb_api_key = abuseipdb_api_key or os.getenv("ABUSEIPDB_API_KEY", "")
+        self.shodan_api_key = shodan_api_key or os.getenv("SHODAN_API_KEY", "")
+        self.greynoise_api_key = greynoise_api_key or os.getenv("GREYNOISE_API_KEY", "")
         self.timeout = timeout
         self._client = httpx.AsyncClient(timeout=timeout)
 
     async def enrich_ip(self, ip: str) -> IpEnrichment:
-        """Enriquece una IP contra VirusTotal y AbuseIPDB en paralelo."""
+        """Enriquece una IP contra VirusTotal, AbuseIPDB, Shodan y GreyNoise."""
         result = IpEnrichment(ip=ip)
-        if not self.vt_api_key and not self.abuseipdb_api_key:
+        if not any(
+            [
+                self.vt_api_key,
+                self.abuseipdb_api_key,
+                self.shodan_api_key,
+                self.greynoise_api_key,
+            ]
+        ):
             result.error = "no enrichment API keys configured"
             logger.warning(
                 "enrichment_skipped ip=%s reason=%s", ip, result.error
@@ -78,7 +91,33 @@ class Enricher:
             except httpx.HTTPError as exc:
                 logger.warning("abuseipdb_error ip=%s error=%s", ip, str(exc))
 
-        await asyncio.gather(_vt(), _abuseipdb(), return_exceptions=True)
+        async def _shodan() -> None:
+            if not self.shodan_api_key:
+                return
+            try:
+                url = f"https://api.shodan.io/shodan/host/{ip}"
+                resp = await self._client.get(url, params={"key": self.shodan_api_key})
+                resp.raise_for_status()
+                result.shodan = resp.json()
+            except httpx.HTTPError as exc:
+                logger.warning("shodan_error ip=%s error=%s", ip, str(exc))
+
+        async def _greynoise() -> None:
+            if not self.greynoise_api_key:
+                return
+            try:
+                url = f"https://api.greynoise.io/v3/community/{ip}"
+                resp = await self._client.get(
+                    url, headers={"key": self.greynoise_api_key}
+                )
+                resp.raise_for_status()
+                result.greynoise = resp.json()
+            except httpx.HTTPError as exc:
+                logger.warning("greynoise_error ip=%s error=%s", ip, str(exc))
+
+        await asyncio.gather(
+            _vt(), _abuseipdb(), _shodan(), _greynoise(), return_exceptions=True
+        )
         return result
 
     async def enrich_hash(self, file_hash: str) -> dict[str, Any]:

@@ -1,16 +1,17 @@
 # 🟣 PurpleFlow — Automated SOC Enrichment & Response Engine
 
 > Motor SOAR ligero en Python que ingiere alertas de Wazuh/Splunk, enriquece
-> indicadores (VirusTotal / AbuseIPDB), mapea cada alerta a **MITRE ATT&CK**
-> y dispara playbooks de respuesta modulares (Bash / PowerShell), con
-> dashboard de métricas MTTD/MTTR.
+> indicadores (VirusTotal / AbuseIPDB), mapea cada alerta a **MITRE ATT&CK** y
+> dispara playbooks de respuesta modulares (Bash / PowerShell), con dashboard
+> de métricas MTTD/MTTR.
 
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://python.org)
-[![Docker](https://img.shields.io/badge/docker-compose-blue.svg)](https://docker.com)
+[![Docker](https://img.shields.io/badge/docker--compose-blue.svg)](https://docker.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![SOAR lightweight](https://img.shields.io/badge/SOAR-lightweight-purple.svg)](https://github.com/ZeroTrace-tech/crispy-giggle)
 [![tests: pytest](https://img.shields.io/badge/tests-pytest-red.svg)](https://pytest.org)
 [![MITRE ATT&CK](https://img.shields.io/badge/MITRE-ATT%26CK-darkpurple.svg)](https://attack.mitre.org)
+[![CI/CD: GitHub Actions](https://img.shields.io/badge/CI%2CD-GitHub%20Actions-gray.svg)](.github/workflows/ci-cd.yml)
 
 ---
 
@@ -48,33 +49,34 @@ flowchart TD
 
 ![Demo GIF placeholder](docs/assets/demo.gif)
 
-_Nota: `docs/assets/demo.gif` es un marcador de posición. Graba una demostración
-real (API + dashboard) y añádela aquí sin superar los 400 MB de repositorio._
+_Nota: `docs/assets/demo.gif` es un marcador de posición. Graba una demostración real
+(API + dashboard) y añádela aquí sin superar los 400 MB de repositorio._
+
 
 ---
 
 ## 🚀 Instalación en 1 clic
 
 ```bash
-# Clonar el repositorio
-git clone https://github.com/ZeroTrace-tech/crispy-giggle.git purpleflow
-cd purpleflow
+# 1. Clonar el repositorio
+git clone https://github.com/ZeroTrace-tech/crispy-giggle.git
+cd crispy-giggle
 
-# Copiar variables de entorno (editar .env con tus API keys si las tienes)
+# 2. Copiar variables de entorno (editar .env con tus API keys si las tienes)
 cp .env.example .env
 
-# Levantar API + dashboard con Docker Compose
+# 3. Levantar API + dashboard con Docker Compose
 make up
 
-# Probar el webhook con la alerta Wazuh de ejemplo
+# 4. Probar el webhook con la alerta Wazuh de ejemplo
 curl -X POST http://localhost:8000/webhook/alert \
      -H "Content-Type: application/json" \
      -d @mocks/mock_alert.json
 
-# Abrir el dashboard
+# 5. Abrir el dashboard
 # http://localhost:8501
 
-# Detener
+# 6. Detener
 make down
 ```
 
@@ -132,6 +134,7 @@ make down
   ]
 }
 ```
+
 
 ---
 
@@ -191,13 +194,14 @@ make down
 
 ## 📄 Licencia
 
-MIT — ver archivo `LICENSE` (pendiente de añadir).
+MIT — ver archivo [LICENSE](LICENSE).
 
 ---
 
 ## ⚠️ Descargo de responsabilidad
 
-Este proyecto es educativo y de portafolio. Los playbooks de contención
-pueden afectar disponibilidad de sistemas reales. **El respondedor funciona en
-modo dry-run por defecto.** Úsalo solo en entornos de laboratorio o con
-cambios aprobados y controlados.
+Este proyecto es educativo y de portafolio. Los playbooks de contención pueden
+afectar disponibilidad de sistemas reales. **El respondedor funciona en modo
+dry-run por defecto.** Úsalo solo en entornos de laboratorio o con cambios
+aprobados y controlados.
+

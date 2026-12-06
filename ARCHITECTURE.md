@@ -51,7 +51,6 @@ Secuencia de una alerta:
 ## 3. Estructura de carpetas
 
 ```
-purpleflow/
 ├── .github/workflows/ci-cd.yml   # Pipeline: flake8 -> pytest -> docker build
 ├── .env.example                  # Plantilla de variables de entorno
 ├── .gitignore                    # Agresivo: sin binarios, logs, venvs
@@ -61,6 +60,7 @@ purpleflow/
 ├── pytest.ini                    # Configuración de pytest
 ├── requirements.txt              # Dependencias mínimas
 ├── dashboard.py                  # Panel Streamlit (MTTD/MTTR)
+├── FUNCIONAMIENTO.md             # Guía paso a paso de funcionamiento
 ├── mocks/
 │   └── mock_alert.json           # Alerta Wazuh realista (fuerza bruta RDP)
 ├── src/

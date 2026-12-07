@@ -73,6 +73,70 @@ mitre: MitreMapper | None = None
 responder: Responder | None = None
 
 
+
+
+# --- Wazuh API Client ---
+
+class WazuhClient:
+    """Cliente ligero para integrar con Wazuh API."""
+    
+    def __init__(self, base_url: str = "", api_key: str = "") -> None:
+        self.base_url = base_url.rstrip("/") if base_url else ""
+        self.api_key = api_key
+        self._client = None
+    
+    async def _get_client(self) -> "httpx.AsyncClient":
+        import httpx
+        if self._client is None:
+            timeout = 10
+            self._client = httpx.AsyncClient(timeout=timeout)
+        return self._client
+    
+    async def get_alerts(self, limit: int = 50) -> dict[str, Any]:
+        """Obtener alertas recientes de Wazuh API."""
+        if not self.base_url:
+            return {"error": "Wazuh API URL no configurada", "alerts": []}
+        try:
+            client = await self._get_client()
+            headers = {}
+            if self.api_key:
+                headers["Authorization"] = f"Bearer {self.api_key}"
+            resp = await client.get(f"{self.base_url}/alerts", params={"limit": limit}, headers=headers)
+            resp.raise_for_status()
+            return resp.json()
+        except Exception as exc:
+            import logging
+            logger = logging.getLogger("wazuh.client")
+            logger.warning("wazuh_alerts_error error=%s", str(exc))
+            return {"error": str(exc), "alerts": []}
+    
+    async def get_alert(self, alert_id: str) -> dict[str, Any]:
+        """Obtener una alerta específica de Wazuh API."""
+        if not self.base_url:
+            return {"error": "Wazuh API URL no configurada", "alert": {}}
+        try:
+            client = await self._get_client()
+            headers = {}
+            if self.api_key:
+                headers["Authorization"] = f"Bearer {self.api_key}"
+            resp = await client.get(f"{self.base_url}/alerts/{alert_id}", headers=headers)
+            resp.raise_for_status()
+            return resp.json()
+        except Exception as exc:
+            import logging
+            logger = logging.getLogger("wazuh.client")
+            logger.warning("wazuh_alert_error error=%s", str(exc))
+            return {"error": str(exc), "alert": {}}
+    
+    async def close(self) -> None:
+        if self._client:
+            import asyncio
+            await self._client.aclose()
+            self._client = None
+
+
+# Instantiate global WazuhClient (optional - can be configured via env)
+wazuh_client: WazuhClient | None = None
 class AlertIn(BaseModel):
     """Payload de alerta entrante de Wazuh o Splunk."""
 
@@ -798,3 +862,46 @@ async def validate_hash(
         "hash_type": result.get("hash_type"),
         "feature": "input_validator",
     }
+
+
+# --- Wazuh API y Splunk HEC endpoints ---
+
+@app.get("/wazuh/alerts", tags=["integrations"])
+async def wazuh_alerts(
+    limit: int = 50,
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Obtener alertas recientes de Wazuh API."""
+    if not wazuh_client:
+        return {"error": "Wazuh Client no inicializado", "alerts": []}
+    result = await wazuh_client.get_alerts(limit=limit)
+    return {"alerts": result.get("alerts", []), "feature": "wazuh_api"}
+
+@app.get("/wazuh/alert/{alert_id}", tags=["integrations"])
+async def wazuh_alert_detail(
+    alert_id: str,
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Obtener una alerta específica de Wazuh API."""
+    result = await wazuh_client.get_alert(alert_id=alert_id)
+    return {"alert": result.get("alert", {}), "feature": "wazuh_api"}
+
+@app.post("/splunk/hec", tags=["integrations"])
+async def splunk_hec(
+    event: dict = Body(..., description="Evento Splunk HEC"),
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Enviar evento a Splunk via HEC."""
+    import httpx
+    hec_url = os.getenv("SPLUNK_HEC_URL", "")
+    hec_token = os.getenv("SPLUNK_HEC_TOKEN", "")
+    if not hec_url or not hec_token:
+        return {"error": "Splunk HEC no configurado", "feature": "splunk_hec"}
+    try:
+        client = httpx.AsyncClient(timeout=10)
+        headers = {"Authorization": f"Splunk {hec_token}"}
+        resp = await client.post(hec_url, json=event, headers=headers)
+        await client.aclose()
+        return {"status": "sent" if resp.status_code == 200 else "failed", "feature": "splunk_hec"}
+    except Exception as exc:
+        return {"error": str(exc), "feature": "splunk_hec"}

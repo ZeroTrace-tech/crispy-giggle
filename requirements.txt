@@ -9,3 +9,9 @@ pytest
 pytest-asyncio
 respx==0.23.1
 flake8
+# Optional lightweight dependencies
+prometheus-client          # For Grafana/Prometheus metrics
+python-multipart           # For form data support
+# Notifications (optional, add API keys in .env)
+# slack_sdk                  # For Slack webhooks
+# msal                       # For Microsoft Teams authentication

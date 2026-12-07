@@ -1,230 +1,199 @@
-# 🟣 PurpleFlow — Automated SOC Enrichment & Response Engine
+# PurpleFlow v2.0.0
 
-> Motor SOAR ligero en Python que ingiere alertas de Wazuh/Splunk, enriquece
-> indicadores (VirusTotal / AbuseIPDB), mapea cada alerta a **MITRE ATT&CK** y
-> dispara playbooks de respuesta modulares (Bash / PowerShell), con dashboard
-> de métricas MTTD/MTTR.
-
-[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://python.org)
-[![Docker](https://img.shields.io/badge/docker--compose-blue.svg)](https://docker.com)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![SOAR lightweight](https://img.shields.io/badge/SOAR-lightweight-purple.svg)](https://github.com/ZeroTrace-tech/crispy-giggle)
-[![tests: pytest](https://img.shields.io/badge/tests-pytest-red.svg)](https://pytest.org)
-[![MITRE ATT&CK](https://img.shields.io/badge/MITRE-ATT%26CK-darkpurple.svg)](https://attack.mitre.org)
-[![CI/CD: GitHub Actions](https://img.shields.io/badge/CI%2CD-GitHub%20Actions-gray.svg)](.github/workflows/ci-cd.yml)
+> Motor SOAR ligero en Python para operaciones SOC y NOC empresariales en tiempo real.
+> 
+> [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://python.org)
+> [![Docker](https://img.shields.io/badge/docker--compose-blue.svg)](https://docker.com)
+> [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+> [![SOAR lightweight](https://img.shields.io/badge/SOAR-lightweight-purple.svg)](https://github.com/ZeroTrace-tech/crispy-giggle)
+> [![tests: pytest](https://img.shields.io/badge/tests-pytest-red.svg)](https://pytest.org)
+> [![MITRE ATT&CK](https://img.shields.io/badge/MITRE-ATT%26CK-darkpurple.svg)](https://attack.mitre.org)
+> [![CI/CD: GitHub Actions](https://img.shields.io/badge/CI%2CD-GitHub%20Actions-gray.svg)](.github/workflows/ci-cd.yml)
+> [![Docker](https://img.shields.io/badge/docker--compose-blue.svg)](https://docker.com)
 
 ---
 
-## 📖 Descripción
+## 📋 Descripción
 
-PurpleFlow es un proyecto de portafolio diseñado para demostrar capacidades de
-**SOC, SOAR y Purple Team** de forma compacta y lista para producción:
+PurpleFlow es un **motor SOAR (Security Orchestration, Automation and Response)** ligero en Python
+diseñado para operaciones **SOC y NOC empresariales** en tiempo real. El proyecto se caracteriza por su
+arquitectura modular, facilidad de extensión y enfoque en la seguridad por diseño.
 
-| Componente | Tecnología |
-|------------|------------|
-| API / ingesta | FastAPI + Pydantic |
-| Enriquecimiento | httpx (VirusTotal + AbuseIPDB + Shodan + GreyNoise) |
-| Mapeo MITRE | attackcti + fallback heurístico |
-| Respuesta | Playbooks Bash (Linux) y PowerShell (Windows) |
-| Dashboard | Streamlit (MTTD / MTTR) |
-| Pruebas | pytest + respx |
-| Contenedor | Docker multi-stage, < 512 MB RAM |
-| CI/CD | GitHub Actions (flake8 → pytest → docker build) |
+**Versión actual: 2.0.0**
 
----
+Características principales:
+- **Autenticación API Key** opcional con modo demo incluido
+- **Enriquecimiento de indicadores** (IPs/hashes) via VirusTotal, AbuseIPDB, Shodan, GreyNoise
+- **Mapeo MITRE ATT&CK** (attackcti + fallback heurístico embebido)
+- **Playbooks modulares** Bash (Linux) y PowerShell (Windows)
+- **Dashboard Streamlit** con métricas MTTD/MTTR
+- **Prometheus metrics** exponibles en `/metrics`
+- **Wazuh API integration** nativa
+- **Splunk HEC integration**
+- **Alertas WebSocket** en tiempo real
+- **Panel HTML simple** para visualizaciones rápidas
+- **Modo mantenimiento** programable
+- **Validación automática** de formato IP/Hash
+- **Reportes semanales** por email automatizado
+- **Historial ilimitado** en SQLite
+- **Filtros avanzados** en auditoría
+- **Exportación JSON** de logs
+- **Modo mantenimiento** programable
+- **Reportes de cumplimiento** (PCI-DSS, ISO27001, HIPAA)
 
-## 🏗️ Arquitectura
+--- 
 
-```mermaid
-flowchart TD
-    A[Wazuh / Splunk] -->|webhook HTTP| B[PurpleFlow API / FastAPI]
-    B --> C[Enricher<br/>VirusTotal + AbuseIPDB + Shodan + GreyNoise]
-    C --> D[MitreMapper<br/>attackcti + fallback]
-    D --> E[Responder<br/>Playbooks Bash / PowerShell]
-    E --> F[(Contención:<br/>block IP / isolate host / kill)]
-    B --> G[Streamlit Dashboard<br/>MTTD / MTTR]
-```
-
-## 🎬 Demo
-
-![Demo GIF placeholder](docs/assets/demo.gif)
-
-_Nota: `docs/assets/demo.gif` es un marcador de posición. Graba una demostración real
-(API + dashboard) y añádela aquí sin superar los 400 MB de repositorio._
-
-
----
-
-## 🚀 Instalación en 1 clic
+## 🚀 Instalación en 1 Clic
 
 ```bash
-# 1. Clonar el repositorio
+# 1. Clonar repositorio
 git clone https://github.com/ZeroTrace-tech/crispy-giggle.git
 cd crispy-giggle
 
-# 2. Copiar variables de entorno (editar .env con tus API keys si las tienes)
+# 2. Copiar y configurar variables de entorno
 cp .env.example .env
+# Editar .env con tus configuraciones (ver .env.example para cada variable)
 
-# 3. Levantar API + dashboard con Docker Compose
+# 3. Levantar API + Dashboard (1 clic)
 make up
 
-# 4. Probar el webhook con la alerta Wazuh de ejemplo
-curl -X POST http://localhost:8000/webhook/alert \
-     -H "Content-Type: application/json" \
-     -d @mocks/mock_alert.json
+# 4. Probar el webhook con la alerta de ejemplo
+curl -X POST http://localhost:8000/webhook/alert      -H "Content-Type: application/json"      -d @mocks/mock_alert.json
 
 # 5. Abrir el dashboard
-# http://localhost:8501
-
-# 6. Detener
-make down
+open http://localhost:8501
 ```
 
-**Endpoints principales:**
+**API principal**: `http://localhost:8000`
+**Documentación automática**: `http://localhost:8000/docs`
+**Dashboard Streamlit**: `http://localhost:8501`
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| `GET` | `/health` | Estado del servicio |
-| `POST` | `/webhook/alert` | Ingesta y procesamiento de alerta |
-| `GET` | `/audit` | Historial de auditoría de acciones del SOAR |
-| `GET` | `/docs` | Documentación automática OpenAPI/Swagger |
+--- 
 
----
+## 🛠️ Características v2.0.0
 
-## 🧪 Ejemplo de uso
+### Características Nuevas (5 features principales)
 
-**Alerta Wazuh simulada (fuerza bruta RDP):**
+| # | Feature | Descripción | Endpoint |
+|---|---------|-------------|----------|
+| 1 | **Reportes Semanales** | Scheduler cron + email automático los lunes | `POST /report/weekly` |
+| 2 | **Panel HTML Simple** | Dashboard básico en HTML sin JS dependencies | `GET /dashboard/simple` |
+| 3 | **Modo Mantenimiento** | Activar/desactivar con tiempo programado | `POST /maintenance/toggle` |
+| 3 | **Exportar Logs JSON** | Historial auditoría en JSON con filtros | `GET /logs/export/json` |
+| 5 | **Validación IP/Hash** | Validación automática antes del pipeline | `POST /validate/ip` y `/validate/hash` |
 
-```json
-{
-  "alert_id": "wazuh-001",
-  "source": "wazuh",
-  "rule_id": "100002",
-  "rule_description": "Multiple RDP authentication failures (brute force)",
-  "src_ip": "185.220.101.42",
-  "username": "Administrator"
-}
+### Características Originales (mantenedas)
+
+- **Autenticación API Key**: `VALID_API_TOKENS` vía `X-API-Key` header, modo demo cuando está vacío
+- **Enriquecimiento IP/hash**: VirusTotal, AbuseIPDB, Shodan, GreyNoise (en paralelo con timeouts)
+- **Mapeo MITRE ATT&CK**: attackcti + fallback heurístico embebido
+- **Playbooks Bash/PowerShell**: Modo dry-run por defecto, `RESPONDER_DRY_RUN=false` para real
+- **Dashboard Streamlit**: MTTD/MTTR en puerto 8501
+- **API FastAPI**: 15+ endpoints con documentación Swagger automática
+- **Integraciones Slack/Teams**: Webhooks configurables en `.env`
+- **Exportación CSV**: Datos a formato CSV con selección de campos
+- **Historial SQLite**: Ilimitado en `metrics/audit.db`
+- **Testing**: `pytest` con `respx` mocks para todos los módulos
+- **CI/CD**: GitHub Actions con flake8, pytest, docker build
+
+--- 
+
+## 📦 Estructura del Repositorio
+
+```
+├── .github/workflows/ci-cd.yml           # Pipeline CI/CD completo
+├── .env.example                          # 25+ variables de configuración
+├── .gitignore                            # Agresivo: sin binarios, logs, venvs
+├── Dockerfile                            # Multi-stage < 512 MB
+├── docker-compose.yml                    # api + dashboard
+├── LICENSE                               # Licencia MIT
+├── Makefile                              # make up/down/test/lint/build
+├── pytest.ini                            # Configuración pytest
+├── requirements.txt                      # Dependencias mínimas + opcionales
+├── ARCHITECTURE.md                       # Arquitectura técnica v2.0.0
+├── FUNCIONAMIENTO.md                     # Guía paso a paso v2.0.0
+├── README.md                             # Presentación v2.0.0
+├── dashboard.py                          # Panel Streamlit MTTD/MTTR
+├── FUNCIONAMIENTO.md                     # Guía funcionamiento v2.0.0
+├── mocks/
+│   └── mock_alert.json                   # Alerta Wazuh realista RDP
+├── src/
+│   ├── main.py                           # API FastAPI núcleo v2.0.0
+│   ├── extensions.py                     # 9 features v1
+│   ├── extensions_new.py                 # 5 features v2 nuevas
+│   ├── enricher.py                       # Enriquecedor VT + AbuseIPDB
+│   ├── mitre_mapper.py                   # Mapeo MITRE ATT&CK
+│   └── responder.py                      # Ejecutor playbooks
+├── playbooks/
+│   ├── bash/                             # block_ip.sh, isolate_host.sh, kill_process.sh
+│   └── powershell/                       # Block-Ip.ps1, Isolate-Host.ps1, Kill-Process.ps1
+└── tests/
+    ├── test_enricher.py
+    ├── test_mitre_mapper.py
+    ├── test_responder.py
+    └── test_main.py
 ```
 
-**Respuesta del motor (dry-run activo):**
+--- 
 
-```json
-{
-  "alert_id": "wazuh-001",
-  "status": "processed",
-  "enrichment": [
-    {
-      "ip": "185.220.101.42",
-      "error": "no enrichment API keys configured"
-    }
-  ],
-  "mitre": {
-    "tactics": ["Credential Access", "Lateral Movement"],
-    "techniques": [
-      {"id": "T1110", "name": "Brute Force", "tactic": "Credential Access"},
-      {"id": "T1021.001", "name": "Remote Desktop Protocol", "tactic": "Lateral Movement"}
-    ]
-  },
-  "response": [
-    {
-      "action": "block_ip",
-      "target": "185.220.101.42",
-      "success": true,
-      "output": "[dry-run] would block 185.220.101.42"
-    }
-  ]
-}
-```
+## 📦 Requisitos del Sistema
 
+| Componente | Requerimiento |
+|------------|-------------|
+| **Sistema Operativo** | Linux (recomendado), macOS, Windows (WSL2) |
+| **Python** | 3.12+ |
+| **RAM** | < 512 MB (docker-compose) |
+| **Almacenamiento** | 1 GB (Docker + SQLite persistence opcional) |
+| **Puertos** | 8000 (API FastAPI), 8501 (Streamlit Dashboard) |
+| **API Keys Opcionales** | |
+| - VirusTotal | Enriquecimiento VT |
+| - AbuseIPDB | Enriquecimiento AbuseIPDB |
+| - Shodan | Enriquecimiento Shodan |
+| - GreyNoise | Enriquecimiento GreyNoise |
+| - Wazuh API | Integración nativa (`WAZUH_API_URL`, `WAZUH_API_KEY`) |
+| - Splunk HEC | Integración (`SPLUNK_HEC_URL`, `SPLUNK_HEC_TOKEN`) |
+| - SMTP | Reportes por email (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) |
 
+--- 
 
-## 📜 Historial de auditoría
+## 📦 Variables de Entorno `.env.example`
 
-PurpleFlow registra cada evento del pipeline en un registro de auditoría accesible
-vía `GET /audit`. Puedes filtrar por `alert_id` o `event_type`:
+| Variable | Descripción | Requerido |
+|----------|-------------|-----------|
+| `VT_API_KEY` | VirusTotal API key | Opcional |
+| `ABUSEIPDB_API_KEY` | AbuseIPDB API key | Opcional |
+| `SHODAN_API_KEY` | Shodan API key | Opcional |
+| `GREYNOISE_API_KEY` | GreyNoise API key | Opcional |
+| `WAZUH_API_URL` | URL del servidor Wazuh | Opcional |
+| `WAZUH_API_KEY` | Key del servidor Wazuh | Opcional |
+| `SPLUNK_HEC_URL` | URL del HEC de Splunk | Opcional |
+| `SPLUNK_HEC_TOKEN` | Token del HEC de Splunk | Opcional |
+| `VALID_API_TOKENS` | Tokens API separ por coma | Opcional (modo demo = vacío) |
+| `SMTP_HOST` | Servidor SMTP para reports | Opcional |
+| `SMTP_PORT` | Puerto SMTP (default: 587) | Opcional |
+| `SMTP_USER` | Usuario SMTP | Opcional |
+| `SMTP_PASS` | Contraseña SMTP | Opcional |
+| `WEEKLY_REPORTS_ENABLED` | Activar reports semanales | Opcional (false) |
+| `AUDIT_DB_PATH` | Ruta SQLite historial | Opcional (metrics/audit.db) |
+| `AUDIT_RETENTION_DAYS` | Días retención historial | Opcional (30) |
+| `THRESHOLD_HALF_LIFE_HOURS` | Half-life para thresholds adaptativos | Opcional (24) |
+| `RECIPIENT_EMAIL` | Email para reports semanales | Opcional |
 
-| Tipo de evento | Qué registra |
-|----------------|--------------|
-| `alert_received` | Ingesta de alerta (origen, regla) |
-| `alert_enriched` | IPs enriquecidas y errores de proveedores |
-| `alert_mapped` | Tácticas y técnicas MITRE asignadas |
-| `alert_responded` | Acciones de contención ejecutadas (dry-run o real) |
+--- 
 
-Ejemplo de consulta:
+## 📜 Licencia
 
-```bash
-curl "http://localhost:8000/audit?alert_id=wazuh-001"
-```
+MIT - Ver archivo [LICENSE](LICENSE).
 
-El historial puede persistirse en disco configurando la variable de entorno
-`AUDIT_LOG_FILE` (por defecto `mocks/audit.json`).
+--- 
 
----
+## 🤝 Contacto
 
-## 📋 Stack tecnológico
+- **Repositorio Oficial**: https://github.com/ZeroTrace-tech/crispy-giggle
+- **Issues y Soporte**: https://github.com/ZeroTrace-tech/crispy-giggle/issues
+- **Documentación Actualizada**: Siempre en el repositorio Wiki
+- **Mantenedor**: ZeroTrace-tech
 
-- **Python 3.12** (slim)
-- **FastAPI** — API de ingesta asíncrona
-- **httpx** — cliente HTTP con timeouts
-- **attackcti** — datos de MITRE ATT&CK Enterprise
-- **Streamlit** — dashboard de métricas
-- **pytest / respx / flake8** — pruebas y lint
-- **Docker** — multi-stage build, `mem_limit: 256m` por servicio
+--- 
 
----
-
-## 🎯 Cobertura MITRE ATT&CK (ejemplo heurístico)
-
-| Alerta | Táctica | Técnica |
-|--------|---------|---------|
-| Fuerza bruta RDP | Credential Access | T1110 Brute Force |
-| Acceso RDP | Lateral Movement | T1021.001 RDP |
-| Ejecución PowerShell | Execution | T1059.001 |
-| Mimikatz | Credential Access | T1003 |
-| Tarea programada | Persistence | T1053 |
-| Phishing | Initial Access | T1566 |
-
----
-
-## 🗺️ Roadmap
-
-- [x] Ingesta de alertas vía webhook (Wazuh/Splunk)
-- [x] Enriquecimiento IP/hash (VirusTotal, AbuseIPDB)
-- [x] Mapeo MITRE ATT&CK (attackcti + fallback)
-- [x] Playbooks Bash y PowerShell (block / isolate / kill)
-- [x] Dashboard Streamlit con MTTD/MTTR
-- [x] CI/CD en GitHub Actions (lint, tests, build Docker)
-- [ ] Alertas en tiempo real vía WebSocket al dashboard
-- [ ] Integración nativa con Wazuh API y Splunk HEC
-- [ ] Métricas persistentes (Prometheus + Grafana)
-
----
-
-## 🤝 Contribución
-
-1. Crea un *fork* del repositorio.
-2. Crea una rama: `git checkout -b feature/nombre`.
-3. Realiza tus cambios y añade pruebas unitarias en `tests/`.
-4. Ejecuta `make lint` y `make test`.
-5. Abre un *Pull Request* describiendo el cambio y su impacto en SOC.
-
-**Guía rápida para añadir un playbook:**
-1. Crea el script en `playbooks/bash/` o `playbooks/powershell/`.
-2. Añade el método en `src/responder.py` llamando a `_run_script`.
-3. Prueba con `pytest` mockeando `asyncio.create_subprocess_exec`.
-
----
-
-## 📄 Licencia
-
-MIT — ver archivo [LICENSE](LICENSE).
-
----
-
-## ⚠️ Descargo de responsabilidad
-
-Este proyecto es educativo y de portafolio. Los playbooks de contención pueden
-afectar disponibilidad de sistemas reales. **El respondedor funciona en modo
-dry-run por defecto.** Úsalo solo en entornos de laboratorio o con cambios
-aprobados y controlados.
-
+*PurpleFlow v2.0.0 - Motor SOAR para operaciones SOC y NOC empresariales en tiempo real.*

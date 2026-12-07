@@ -500,3 +500,240 @@ class RealTimeDashboard:
             "timestamp": datetime.utcnow().isoformat(),
             "data": data,
         })
+
+
+# ============================================================
+# 11. Scheduler de reportes semanales
+# ============================================================
+
+class WeeklyReportScheduler:
+    """Programador de reportes semanales automáticos."""
+    
+    def __init__(self, report_generator: DailyReportGenerator, smtp_config: Dict[str, Any], 
+                 recipient: str, cron_pattern: str = "0 9 * * 1") -> None:
+        self.report_generator = report_generator
+        self.smtp_config = smtp_config
+        self.recipient = recipient
+        self.cron_pattern = cron_pattern
+        self.running = False
+    
+    def start(self) -> None:
+        """Iniciar el programador (en un hilo separado en producción)."""
+        self.running = True
+        logger.info("scheduler_started pattern=%s", self.cron_pattern)
+    
+    def stop(self) -> None:
+        """Detener el programador."""
+        self.running = False
+        logger.info("scheduler_stopped")
+    
+    async def generate_weekly_report(self) -> str:
+        """Generar reporte semanal (lunes a las 9 AM)."""
+        report = await self.report_generator.generate_daily_report()
+        # Añadir encabezado semanal
+        report = f"=== REPORTE SEMANALE PURPLEFLOW ===\nSemana del {datetime.date.today().strftime('%Y-%m-%d')}\n\n" + report
+        return report
+    
+    async def send_weekly_email(self) -> bool:
+        """Enviar reporte semanal por correo."""
+        report = await self.generate_weekly_report()
+        return await send_email_notification(
+            subject=f"Reporte Semanal PurpleFlow - Semana de {datetime.date.today().strftime('%Y-%m-%d')}",
+            body=report,
+            recipient=self.recipient,
+            smtp_host=self.smtp_config.get("smtp_host", ""),
+            smtp_port=self.smtp_config.get("smtp_port", 587),
+            smtp_user=self.smtp_config.get("smtp_user", ""),
+            smtp_password=self.smtp_config.get("smtp_password", ""),
+        )
+
+
+# ============================================================
+# 12. Panel de control HTML simple
+# ============================================================
+
+class SimpleDashboard:
+    """Panel de control HTML básico sin dependencias frontend."""
+    
+    def __init__(self, dashboard_data: Dict[str, Any]) -> None:
+        self.dashboard_data = dashboard_data
+        self.last_update = datetime.datetime.now(timezone.utc)
+    
+    def generate_html(self) -> str:
+        """Generar HTML del panel de control."""
+        alerts = self.dashboard_data.get("total_alerts", 0)
+        critical = self.dashboard_data.get("critical_alerts", 0)
+        uptime = datetime.datetime.now(timezone.utc) - self.last_update
+        
+        html = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>PurpleFlow - Panel Simples</title>
+            <style>
+                body {{ font-family: Arial, sans-serif; margin: 40px; background: #f5f5f5; }}
+                .container {{ background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }}
+                .metric {{ margin: 10px 0; padding: 10px; background: #e9ecef; border-radius: 4px; }}
+                .critical {{ background: #dc3545; color: white; }}
+                .normal {{ background: #28a745; color: white; }}
+                h1 {{ color: #333; border-bottom: 2px solid #333; padding-bottom: 10px; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1>🟣 PurpleFlow - Panel Simple</h1>
+                <div class="metric {'critical' if critical > 0 else 'normal'}">
+                    <strong>Alertas Totales:</strong> {alerts}
+                </div>
+                <div class="metric {'critical' if critical > 0 else 'normal'}">
+                    <strong>Alertas Críticas:</strong> {critical}
+                </div>
+                <div class="metric">
+                    <strong>Última actualización:</strong> {self.last_update.strftime('%Y-%m-%d %H:%M:%S')}
+                </div>
+                <div class="metric">
+                    <strong>Estado del sistema:</strong> {'Normal' if critical == 0 else 'Atención requerida'}
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        return html
+    
+    def get_uptime(self) -> str:
+        """Obtener tiempo de actividad."""
+        delta = datetime.datetime.now(timezone.utc) - self.last_update
+        days = delta.days
+        hours, remainder = divmod(delta.seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        parts = []
+        if days > 0:
+            parts.append(f"{days} día{'s' if days > 1 else ''}")
+        if hours > 0:
+            parts.append(f"{hours} hora{'s' if hours > 1 else ''}")
+        if minutes > 0:
+            parts.append(f"{minutes} minuto{'s' if minutes > 1 else ''}")
+        if seconds > 0 or not parts:
+            parts.append(f"{seconds} segundo{'s' if seconds > 1 else ''}")
+        return ", ".join(parts) if parts else "0 segundos"
+
+
+# ============================================================
+# 13. Modo mantenimiento
+# ============================================================
+
+class MaintenanceMode:
+    """Modo mantenimiento que desactiva alertas y notificaciones."""
+    
+    def __init__(self) -> None:
+        self.active = False
+        self.activation_time: Optional[datetime.datetime] = None
+        self.reason: str = ""
+    
+    def activate(self, reason: str = "mantenimiento programado", duration_hours: int = 24) -> Dict[str, Any]:
+        """Activar modo mantenimiento."""
+        self.active = True
+        self.activation_time = datetime.datetime.now(timezone.utc)
+        self.reason = reason
+        logger.warning("modo_mantenimiento_activado reason=%s duration_h=%s", reason, duration_hours)
+        return {
+            "status": "active",
+            "reason": reason,
+            "activated_at": self.activation_time.isoformat(),
+            "expires_at": (datetime.datetime.now(timezone.utc) + timedelta(hours=duration_hours)).isoformat(),
+        }
+    
+    def deactivate(self) -> Dict[str, Any]:
+        """Desactivar modo mantenimiento."""
+        self.active = False
+        self.activation_time = None
+        self.reason = ""
+        logger.info("modo_mantenimiento_desactivado")
+        return {"status": "deactivated", "deactivated_at": datetime.datetime.now(timezone.utc).isoformat()}
+    
+    def is_active(self) -> bool:
+        return self.active
+
+
+# ============================================================
+# 14. Exportador de logs en JSON
+# ============================================================
+
+class JSONLogsExporter:
+    """Exportador de historial de auditoría en formato JSON."""
+    
+    def __init__(self, audit_db: Any) -> None:
+        self.audit_db = audit_db
+    
+    def export_recent_logs(self, hours: int = 24, event_type: Optional[str] = None) -> str:
+        """Exportar logs recientes en JSON."""
+        events = self.audit_db.get_events(event_type=event_type)
+        # Filtrar por horas (simplificado - todos los events tienen timestamp)
+        cutoff = datetime.datetime.now(timezone.utc) - datetime.timedelta(hours=hours)
+        recent = [e for e in events if datetime.datetime.fromtimestamp(e.get("timestamp", 0), tz=timezone.utc) > cutoff]
+        
+        return json.dumps(recent, indent=2, default=str)
+    
+    def export_all_logs(self) -> str:
+        """Exportar todos los logs."""
+        events = self.audit_db.get_events()
+        return json.dumps(events, indent=2, default=str)
+
+
+# ============================================================
+# 15. Validador de formato IP/Hash
+# ============================================================
+
+class InputValidator:
+    """Validador de entradas para prevenir errores en el pipeline."""
+    
+    @staticmethod
+    def validate_ip(ip_str: str) -> Dict[str, Any]:
+        """Validar que una cadena sea una IP válida."""
+        try:
+            ip = ipaddress.ip_address(ip_str)
+            return {
+                "valid": True,
+                "ip_version": ip.version,
+                "is_private": ip.is_private,
+                "is_loopback": ip.is_loopback,
+                "normalized": str(ip),
+            }
+        except ValueError:
+            return {
+                "valid": False,
+                "error": "Formato de IP inválido",
+                "input": ip_str,
+            }
+    
+    @staticmethod
+    def validate_hash(hash_str: str, hash_type: str = "auto") -> Dict[str, Any]:
+        """Validar un hash (MD5, SHA1, SHA256)."""
+        hash_patterns = {
+            "md5": r"^[a-fA-F0-9]{32}$",
+            "sha1": r"^[a-fA-F0-9]{40}$", 
+            "sha256": r"^[a-fA-F0-9]{64}$",
+        }
+        
+        if hash_type == "auto":
+            # Detectar tipo por longitud
+            if len(hash_str) == 32:
+                hash_type = "md5"
+            elif len(hash_str) == 40:
+                hash_type = "sha1"
+            elif len(hash_str) == 64:
+                hash_type = "sha256"
+            else:
+                hash_type = "desconocido"
+        
+        import re
+        pattern = hash_patterns.get(hash_type, "")
+        is_valid = bool(re.match(pattern, hash_str)) if pattern else False
+        
+        return {
+            "valid": is_valid,
+            "hash_type": hash_type,
+            "hash_length": len(hash_str),
+            "input": hash_str,
+        }

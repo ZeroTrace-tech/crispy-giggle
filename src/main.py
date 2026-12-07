@@ -22,6 +22,24 @@ from src.responder import Responder
 
 logger = get_logger("purpleflow.main")
 
+
+
+# --- Extensiones para features solicitas ---
+
+# 11. Reportes semanales programados
+from src.extensions import WeeklyReportScheduler
+
+# 12. Panel de control HTML simple
+from src.extensions import SimpleDashboard
+
+# 13. Modo mantenimiento
+from src.extensions import MaintenanceMode
+
+# 14. Exportador de logs en JSON
+from src.extensions import JSONLogsExporter
+
+# 15. Validador de formato IP/Hash
+from src.extensions import InputValidator
 # --- Extensiones v2 adicionales ---
 from src.extensions_v2 import (
     WebSocketBroadcaster,
@@ -137,6 +155,29 @@ async def lifespan(_app: FastAPI):
     # 9. Panel de mando en tiempo real SSE (feature #9)
     realtime_dashboard = RealTimeDashboard()
     
+    # 11. Reportes semanales programados
+    weekly_scheduler = WeeklyReportScheduler(
+        report_generator=daily_report_generator,
+        smtp_config=email_config,
+        recipient=os.getenv("RECIPIENT_EMAIL", ""),
+        enabled=os.getenv("WEEKLY_REPORTS_ENABLED", "false").lower() == "true",
+    )
+
+    # 12. Panel de control HTML simple
+    simple_dashboard = SimpleDashboard(
+        total_alerts=ALERTS_TOTAL,
+        critical_alerts=BLOCKED_IPS_TOTAL,
+    )
+
+    # 13. Modo mantenimiento
+    maintenance_mode = MaintenanceMode()
+
+    # 14. Exportador de logs en JSON
+    json_exporter = JSONLogsExporter(audit_db=audit_db)
+
+    # 15. Validador de formato IP/Hash
+    input_validator = InputValidator()
+
     # 2. Integración con threat intelligence (feature #2)
     ti_api_key = os.getenv("THREAT_INTEL_KEY", "")
     threat_intel = ThreatIntelClient(api_key=ti_api_key)
@@ -668,4 +709,92 @@ async def compliance_hipaa(api_key: str = Depends(check_auth)) -> dict[str, Any]
         "report": report,
         "standard": "HIPAA",
         "feature": "compliance_report",
+    }
+
+# --- Features solicitudes adicionales ---
+
+# 11. Scheduler de reportes semanales
+@app.post("/report/weekly", tags=["extensions"])
+async def weekly_report(api_key: str = Depends(check_auth)) -> dict[str, Any]:
+    """Generar y enviar reporte semanal automático."""
+    if not weekly_scheduler.enabled:
+        return {"status": "disabled", "feature": "weekly_report"}
+    report = await weekly_scheduler.generate_weekly_report()
+    sent = await weekly_scheduler.send_weekly_email()
+    return {
+        "report": report,
+        "weekly_sent": sent,
+        "feature": "weekly_report",
+    }
+
+# 12. Panel de control HTML simple
+@app.get("/dashboard/simple", tags=["extensions"])
+async def simple_dashboard(api_key: str = Depends(check_auth)) -> dict[str, str]:
+    """Obtener panel de control en HTML simple."""
+    html = simple_dashboard.generate_html()
+    return {"html": html, "feature": "simple_dashboard"}
+
+# 13. Modo mantenimiento
+@app.post("/maintenance/toggle", tags=["v2"])
+async def maintenance_toggle(
+    action: str = Body("toggle", description="Action: activate or deactivate"),
+    duration_hours: int = Body(24, description="Duración en horas"),
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Activar o desactivar modo mantenimiento."""
+    if action == "activate":
+        result = maintenance_mode.activate(duration_hours=duration_hours)
+    else:
+        result = maintenance_mode.deactivate()
+    return {
+        "maintenance": result,
+        "feature": "maintenance_mode",
+    }
+
+# 14. Exportar logs en JSON
+@app.get("/logs/export/json", tags=["extensions"])
+async def export_logs(
+    hours: int = 24,
+    event_type: Optional[str] = None,
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Exportar logs en formato JSON."""
+    logs = json_exporter.export_recent_logs(hours=hours, event_type=event_type)
+    return {
+        "logs": json.loads(logs),
+        "count": json.loads(logs).__len__() if logs else 0,
+        "hours": hours,
+        "feature": "json_logs_export",
+    }
+
+# 15. Validador de formato IP/Hash
+@app.post("/validate/ip", tags=["v2"])
+async def validate_ip(
+    ip_str: Body(..., description="Dirección IP a validar"),
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Validar formato de dirección IP."""
+    result = input_validator.validate_ip(ip_str=ip_str)
+    return {
+        "ip": ip_str,
+        "valid": result.get("valid", False),
+        "ip_version": result.get("ip_version"),
+        "is_private": result.get("is_private"),
+        "error": result.get("error"),
+        "feature": "input_validator",
+    }
+
+@app.post("/validate/hash", tags=["v2"])
+async def validate_hash(
+    hash_str: Body(..., description="Hash a validar"),
+    hash_type: Body("auto", description="Tipo: md5, sha1, sha256 o auto"),
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Validar formato de hash."""
+    result = input_validator.validate_hash(hash_str=hash_str, hash_type=hash_type)
+    return {
+        "hash": hash_str,
+        "valid": result.get("valid", False),
+        "hash_type": result.get("hash_type"),
+        "feature": "input_validator",
     }

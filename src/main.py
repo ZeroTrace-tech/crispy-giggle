@@ -22,6 +22,20 @@ from src.responder import Responder
 
 logger = get_logger("purpleflow.main")
 
+# --- Extensiones v2 adicionales ---
+from src.extensions_v2 import (
+    WebSocketBroadcaster,
+    PanicMode,
+    DailyReportGenerator,
+    ActiveDirectoryClient,
+    AdaptiveThresholds,
+    GeoIPLookup,
+    CentralizedLists,
+    PlaybookSelector,
+    SafeRemediation,
+    ComplianceReportGenerator,
+)
+
 # --- Extensiones opcionales ---
 from src.extensions import (
     send_email_notification,
@@ -103,7 +117,7 @@ async def lifespan(_app: FastAPI):
     mitre = MitreMapper()
     responder = Responder(dry_run=True)
     
-    # --- Inicializar las 9 features opcionales ---
+    # --- Inicializar las 9 features opcionales previas ---
     
     # 5. Historial persistente en base de datos SQLite (feature #5)
     audit_db_path = os.getenv("AUDIT_DB_PATH", "metrics/audit.db")
@@ -142,6 +156,44 @@ async def lifespan(_app: FastAPI):
         "smtp_user": os.getenv("SMTP_USER", ""),
         "smtp_password": os.getenv("SMTP_PASSWORD", ""),
     }
+    
+    # --- Inicializar 10 features v2 adicionales ---
+    
+    # 1. Alertas WebSocket para dashboard en tiempo real
+    websocket_broadcaster = WebSocketBroadcaster()
+    
+    # 2. Panic Mode / Modo Emergencia
+    panic_mode = PanicMode(responder=responder, wazuh_client=wazuh_client)
+    
+    # 3. Informe Diario Automático
+    daily_report_generator = DailyReportGenerator(audit_db=audit_db, alert_correlator=alert_correlator)
+    
+    # 4. Integración con Active Directory
+    ad_config = {
+        "server_url": os.getenv("AD_SERVER_URL", ""),
+        "bind_dn": os.getenv("AD_BIND_DN", ""),
+        "bind_password": os.getenv("AD_BIND_PASSWORD", ""),
+        "base_dn": os.getenv("AD_BASE_DN", ""),
+    }
+    ad_client = ActiveDirectoryClient(config=ad_config)
+    
+    # 5. Thresholds Adaptativos
+    adaptive_thresholds = AdaptiveThresholds(half_life_hours=int(os.getenv("THRESHOLD_HALF_LIFE_HOURS", "24")))
+    
+    # 6. Geolocalización IP
+    geo_ip_lookup = GeoIPLookup()
+    
+    # 7. Blacklist/Whitelist centralizada
+    centralized_lists = CentralizedLists(db_path=os.getenv("LISTS_DB_PATH", "metrics/lists.db"))
+    
+    # 8. Escenario Playbook Selector
+    playbook_selector = PlaybookSelector()
+    
+    # 9. Auto-remediation Safe
+    safe_remediation = SafeRemediation(responder=responder, wazuh_client=wazuh_client, audit_db=audit_db)
+    
+    # 10. Informe de Cumplimiento
+    compliance_generator = ComplianceReportGenerator(audit_db=audit_db)
     
     logger.info("engine_initialized all_features_loaded=%s", True)
     yield
@@ -420,3 +472,200 @@ async def realtime_subscribe(api_key: str = Depends(check_auth)) -> dict[str, st
 async def realtime_broadcast_event(event_type: str, data: dict) -> None:
     """Función helper para broadcast de eventos SSE."""
     await realtime_dashboard.broadcast_event(event_type, data)
+
+
+# --- Endpoints v2 adicionales (features 1-10) ---
+
+# 1. Broadcast WebSocket para dashboard en tiempo real
+@app.websocket("/ws/alerts")
+async def ws_alerts(websocket: WebSocket, api_key: str = Depends(check_auth)):
+    """WebSocket endpoint para recibir alertas en tiempo real."""
+    await websocket.accept()
+    queue = websocket_broadcaster.subscribe()
+    try:
+        while True:
+            message = await queue.get()
+            await websocket.send_text(message)
+    except Exception:
+        websocket_broadcaster.unsubscribe(queue)
+        await websocket.close()
+
+# 2. Panic Mode / Modo Emergencia
+@app.post("/panic/activate", tags=["v2"])
+async def panic_activate(
+    target_ip: str = Body(..., description="IP objetivo para bloqueo"),
+    duration_minutes: int = Body(30, description="Duración en minutos"),
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Activar modo pánico con bloqueo y aislamiento."""
+    result = await panic_mode.activate(target_ip=target_ip, duration_minutes=duration_minutes)
+    return {
+        "status": result.get("status"),
+        "activation_time": result.get("activation_time"),
+        "duration_minutes": result.get("duration_minutes"),
+        "results": result.get("results", []),
+        "feature": "panic_mode",
+    }
+
+# 3. Informe Diario Automático
+@app.post("/report/daily", tags=["v2"])
+async def daily_report(api_key: str = Depends(check_auth)) -> dict[str, Any]:
+    """Generar y opcionalmente enviar reporte diario."""
+    report = await daily_report_generator.generate_daily_report()
+    return {
+        "report": report,
+        "feature": "daily_report",
+        "note": "Use /report/daily/email para enviar por correo"
+    }
+
+# 4. Informe Diario por Email
+@app.post("/report/daily/email", tags=["v2"])
+async def daily_report_email(
+    recipient: str = Body(..., description="Dirección de correo destinatario"),
+    api_key: str = Depends(check_auth),
+) -> dict[str, str]:
+    """Enviar reporte diario por correo electrónico."""
+    sent = await daily_report_generator.send_daily_report_email(email_config, recipient)
+    return {
+        "status": "sent" if sent else "failed",
+        "feature": "daily_report_email",
+    }
+
+# 5. Autenticación Active Directory
+@app.post("/ad/authenticate", tags=["v2"])
+async def ad_authenticate(
+    username: str = Body(..., description="Nombre de usuario"),
+    password: str = Body(..., description="Contraseña"),
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Autenticar usuario contra Active Directory."""
+    result = await ad_client.authenticate_user(username=username, password=password)
+    groups = ad_client.get_user_groups(username)
+    return {
+        "authenticated": result,
+        "groups": groups,
+        "feature": "active_directory",
+    }
+
+# 6. Verificar umbral adaptativo
+@app.get("/thresholds/check/{metric_name}", tags=["v2"])
+async def check_threshold(
+    metric_name: str,
+    current_value: float,
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Verificar si un valor actual excede el umbral adaptativo."""
+    is_anomaly = adaptive_thresholds.is_anomaly(metric_name, current_value)
+    threshold = adaptive_thresholds.get_threshold(metric_name)
+    return {
+        "metric_name": metric_name,
+        "current_value": current_value,
+        "threshold": threshold,
+        "is_anomaly": is_anomaly,
+        "feature": "adaptive_thresholds",
+    }
+
+# 7. Geolocalización IP
+@app.post("/geoip/lookup", tags=["v2"])
+async def geoip_lookup(
+    ip_str: Body(..., description="Dirección IP a geolocalizar"),
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Obtener geolocalización de una IP."""
+    result = await geo_ip_lookup.lookup(ip_str=ip_str)
+    return {
+        "ip": result.get("ip"),
+        "country": result.get("country"),
+        "city": result.get("city"),
+        "region": result.get("region"),
+        "is_private": result.get("is_private"),
+        "feature": "geoip",
+    }
+
+# 8. Consultar listas negras/blancas
+@app.get("/lists/stats", tags=["v2"])
+async def lists_stats(api_key: str = Depends(check_auth)) -> dict[str, int]:
+    """Obtener estadísticas de blacklist/whitelist."""
+    stats = centralized_lists.get_statistics()
+    return {
+        "blacklisted_count": stats.get("blacklisted_count", 0),
+        "whitelisted_count": stats.get("whitelisted_count", 0),
+        "feature": "centralized_lists",
+    }
+
+# 9. Añadir a blacklist
+@app.post("/lists/blacklist/add", tags=["v2"])
+async def add_to_blacklist(
+    ip: Body(..., description="IP a añadir a blacklist"),
+    reason: Body(..., description="Motivo del bloqueo"),
+    added_by: Body("system", description="Quién añade el registro"),
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Añadir IP a la blacklist centralizada."""
+    centralized_lists.add_to_blacklist(ip=ip, reason=reason, added_by=added_by)
+    return {
+        "ip": ip,
+        "reason": reason,
+        "added_by": added_by,
+        "feature": "centralized_lists",
+    }
+
+# 10. Selector de playbook
+@app.post("/playbook/select", tags=["v2"])
+async def select_playbook(
+    threat_type: Body(..., description="Tipo de amenaza"),
+    alert_data: Body(..., description="Datos de la alerta"),
+    api_key: str = Depends(check_auth),
+) -> dict[str, Any]:
+    """Seleccionar playbook basado en tipo de amenaza."""
+    playbook_name = playbook_selector.select_playbook(threat_type=threat_type, alert_data=alert_data)
+    playbook_info = playbook_selector.get_playbook_info(playbook_name)
+    return {
+        "threat_type": threat_type,
+        "selected_playbook": playbook_name,
+        "playbook_info": playbook_info,
+        "feature": "playbook_selector",
+    }
+
+# 11. Verificar remediación segura activa
+@app.get("/remediation/active", tags=["v2"])
+async def active_remediation(api_key: str = Depends(check_auth)) -> dict[str, Any]:
+    """Obtener remediaciones activas actuales."""
+    active = safe_remediation.get_active_remediations()
+    return {
+        "active_remediations": active,
+        "feature": "safe_remediation",
+    }
+
+# 12. Generar reporte de cumplimiento PCI-DSS
+@app.post("/compliance/pci-dss", tags=["v2"])
+async def compliance_pci_dss(api_key: str = Depends(check_auth)) -> dict[str, Any]:
+    """Generar reporte de cumplimiento PCI-DSS."""
+    report = compliance_generator.generate_pci_dss_report()
+    return {
+        "report": report,
+        "standard": "PCI-DSS",
+        "feature": "compliance_report",
+    }
+
+# 13. Generar reporte ISO27001
+@app.post("/compliance/iso27001", tags=["v2"])
+async def compliance_iso27001(api_key: str = Depends(check_auth)) -> dict[str, Any]:
+    """Generar reporte de cumplimiento ISO27001."""
+    report = compliance_generator.generate_iso27001_report()
+    return {
+        "report": report,
+        "standard": "ISO27001",
+        "feature": "compliance_report",
+    }
+
+# 14. Generar reporte HIPAA
+@app.post("/compliance/hipaa", tags=["v2"])
+async def compliance_hipaa(api_key: str = Depends(check_auth)) -> dict[str, Any]:
+    """Generar reporte de cumplimiento HIPAA."""
+    report = compliance_generator.generate_hipaa_report()
+    return {
+        "report": report,
+        "standard": "HIPAA",
+        "feature": "compliance_report",
+    }
